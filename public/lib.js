@@ -80,13 +80,16 @@ const SHAPES = {
   tool: '<path d="M40 9a13 13 0 00-12 18L10 45a6 6 0 009 9l18-18a13 13 0 0018-16l-9 8-8-8 8-9a13 13 0 00-6-2z"/>',
   box: '<path d="M10 20l22-11 22 11v24L32 55 10 44zM10 20l22 11 22-11M32 31v24"/>',
 };
-export function icon(p) {
-  const hay = fold(`${p.name} ${p.category}`);
-  const key = /esp|raspberry|arduino|board|sensor|platine|elektronik/.test(hay) ? 'board' : /schraube|zylinderkopf|senkkopf|bolzen/.test(hay) ? 'screw'
-    : /mutter|scheibe|lager/.test(hay) ? 'nut' : /filament|spule/.test(hay) ? 'spool' : /netzteil|kabel|stecker|strom|batterie|akku/.test(hay) ? 'plug'
-    : /led|lampe|licht/.test(hay) ? 'light' : /zange|schluessel|bohrer|werkzeug|loet|saege/.test(hay) ? 'tool' : 'box';
-  return `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${SHAPES[key]}</svg>`;
+const KINDS = [
+  ['board', /esp|raspberry|arduino|board|sensor|platine|elektronik/], ['nut', /mutter|scheibe|lager/], ['screw', /schraube|zylinderkopf|senkkopf|bolzen/],
+  ['spool', /filament|spule/], ['plug', /netzteil|kabel|stecker|strom|batterie|akku/], ['light', /led|lampe|licht/], ['tool', /zange|schluessel|bohrer|werkzeug|loet|saege/],
+];
+// The name says more than the category: a nut is often filed under screws.
+export function kind(p) {
+  for (const text of [fold(p.name), fold(p.category)]) for (const [key, words] of KINDS) if (words.test(text)) return key;
+  return 'box';
 }
+export const icon = p => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${SHAPES[kind(p)]}</svg>`;
 export const picture = p => p.photo ? `<img src="/photos/${esc(p.photo)}" alt="" loading="lazy">` : icon(p);
 
 // The cabinet is the whole app in one picture: every drawer, how full it is, and which ones hold the answer.

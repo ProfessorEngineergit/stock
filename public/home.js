@@ -1,5 +1,6 @@
-import { $, $$, api, cabinet, change, esc, load, picture, search, state, status, toast } from './lib.js';
+import { $, $$, api, cabinet, change, esc, kind, load, picture, search, state, status, toast } from './lib.js';
 import { openSheet } from './sheet.js';
+import { cloud } from './cloud.js';
 
 const SAMPLES = [
   { name: 'ESP32-S3 DevKit', info: 'N16R8, USB-C', category: 'Elektronik', qty: 3, place: 'A-01' },
@@ -34,10 +35,9 @@ export function home(view) {
         <form role="search" class="search"><input id="q" type="search" value="${esc(query)}" placeholder="ESP32, M3, Filament …" aria-label="Bestand durchsuchen" autocomplete="off" enterkeyhint="search"><kbd aria-hidden="true">/</kbd></form>
         <p class="answer" id="answer" aria-live="polite"></p>
       </div>
-      <div id="wall"></div>
     </section>
     <div id="rest"></div>
-    <button type="button" class="fab" data-new>＋ Neues Teil</button>`;
+    <button type="button" class="fab" data-new>+ Neues Teil</button>`;
 
   function answer(list) {
     if (!query.trim()) return state.parts.length ? `${state.parts.length} Sachen in ${new Set(state.parts.map(p => p.place).filter(Boolean)).size} Schubladen.` : 'Noch ist alles leer.';
@@ -52,12 +52,14 @@ export function home(view) {
   function draw() {
     const found = search(query);
     $('#answer', view).innerHTML = answer(found);
-    $('#wall', view).innerHTML = cabinet({ open: new Set(query.trim() ? found.map(p => p.place) : []) });
+    const best = found.find(p => p.qty > 0) ?? found[0];
+    cloud.show(!query.trim() ? 'cabinet' : best ? kind(best) : 'dust');
+    const wall = `<div id="wall">${cabinet({ open: new Set(query.trim() ? found.map(p => p.place) : []) })}</div>`;
     const rest = $('#rest', view);
 
     if (!state.parts.length) {
-      rest.innerHTML = `<section class="panel start"><h2>Fang mit einer Schublade an.</h2><p>Ein Foto reicht, oder trag das erste Teil von Hand ein.</p>
-        <p class="actions"><a class="btn primary" href="/scan">Foto machen</a><button type="button" class="btn" data-new>Von Hand</button><button type="button" class="btn ghost" data-samples>Mit Beispielen ausprobieren</button></p></section>`;
+      rest.innerHTML = `<div class="bento">${wall}<section class="panel start"><h2>Fang mit einer Schublade an.</h2><p>Ein Foto reicht, oder trag das erste Teil von Hand ein.</p>
+        <p class="actions"><a class="btn primary" href="/scan">Foto machen</a><button type="button" class="btn" data-new>Von Hand</button><button type="button" class="btn ghost" data-samples>Mit Beispielen ausprobieren</button></p></section></div>`;
       return;
     }
 
@@ -69,12 +71,12 @@ export function home(view) {
 
     rest.innerHTML = `
       ${samples ? '<p class="note">Das sind Beispiele. <button type="button" class="link" data-unsample>Wieder entfernen</button></p>' : ''}
-      <section class="stats" aria-label="Überblick">
+      <div class="bento">${wall}<section class="stats" aria-label="Überblick">
         ${tile('alle', state.parts.length, 'verschiedene Teile')}
         ${tile('unterwegs', coming.reduce((s, p) => s + p.onWay, 0), 'unterwegs')}
         ${tile('knapp', state.parts.filter(FILTERS.knapp).length, 'wird knapp')}
         ${tile('leer', state.parts.filter(FILTERS.leer).length, 'leer')}
-      </section>
+      </section></div>
       ${coming.length && !query ? `<section class="coming" aria-label="Unterwegs"><h2>In der Post</h2><ul>${coming.map(p => `<li><button type="button" class="link" data-part="${p.id}">${p.onWay}× ${esc(p.name)}</button><button type="button" class="btn small" data-arrived="${p.id}">Ist da</button></li>`).join('')}</ul></section>` : ''}
       <div class="chips" role="group" aria-label="Kategorie">${['', ...categories].map(c => `<button type="button" class="chip" data-category="${esc(c)}" aria-pressed="${c === category}">${esc(c) || 'Alles'}</button>`).join('')}</div>
       ${list.length ? `<ul class="grid">${list.map((p, i) => { const s = status(p); return `<li style="--i:${Math.min(i, 14)}"><button type="button" class="part" data-part="${p.id}">
@@ -121,6 +123,7 @@ export function home(view) {
 }
 
 export function pull(code) {
+  cloud.pulse();
   const drawer = $$('.drawer').find(d => d.dataset.code === code);
   if (!drawer) return;
   drawer.classList.add('pulled');

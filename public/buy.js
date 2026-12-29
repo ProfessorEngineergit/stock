@@ -1,4 +1,5 @@
 import { $, api, change, esc, picture, shrink, state, status, toast } from './lib.js';
+import { cloud } from './cloud.js';
 
 const HEAD = {
   have: ['Hast du schon.', 'yes'], way: ['Ist schon unterwegs.', 'way'], empty: ['Ist leer.', 'no'],
@@ -6,6 +7,7 @@ const HEAD = {
 };
 
 export function buy(view) {
+  cloud.show('parcel');
   let results = JSON.parse(sessionStorage.getItem('checked') ?? 'null'), shotName = '';
   const ordered = new Set();
 
@@ -63,6 +65,8 @@ export function buy(view) {
       sessionStorage.setItem('checked', JSON.stringify(results));
     } catch (error) { results = null; toast(error.message); }
     button.disabled = false;
+    if (results?.length) cloud.show(results.some(r => r.verdict === 'missing') ? 'parcel' : 'cabinet');
+    cloud.pulse();
     draw();
   };
 
