@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { sameText } from './match.ts';
 
 export type Part = {
   id: number; name: string; info: string; category: string; qty: number; onWay: number;
@@ -62,14 +63,14 @@ export function openStore(dir: string) {
 
   // Every write goes through here, so every write can be taken back.
   type Change = { id: number; before: Row | null; after: Row };
-  function record(write: (changes: Change[]) => void): number {
+  function record(write: (changes: Change[]) => void): { op: number; ids: number[] } {
     db.exec('BEGIN');
     try {
       const changes: Change[] = [];
       write(changes);
       const { lastInsertRowid } = db.prepare('INSERT INTO history (at, changes) VALUES (?, ?)').run(new Date().toISOString(), JSON.stringify(changes));
       db.exec('COMMIT');
-      return Number(lastInsertRowid);
+      return { op: Number(lastInsertRowid), ids: changes.map(c => c.id) };
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
@@ -78,9 +79,22 @@ export function openStore(dir: string) {
 
   const stamp = () => new Date().toISOString();
 
+  // Entering the same thing twice means two of it, not two entries. A different size or value stays its own part.
+  function findSame(name: string, info: string) {
+    const named = parts().filter(p => sameText(p.name, name));
+    return named.find(p => sameText(p.info, info)) ?? (named.length === 1 && (!info || !named[0].info) ? named[0] : undefined);
+  }
+
   function insert(changes: Change[], input: PartInput) {
     const p = clean(input);
     if (!p.name) throw new Problem(400, 'Ein Teil braucht einen Namen');
+    const twin = findSame(p.name, p.info ?? '');
+    if (twin) {
+      return update(changes, twin.id, {
+        qty: twin.qty + (p.qty ?? 0), onWay: twin.onWay + (p.onWay ?? 0), minQty: twin.minQty || p.minQty,
+        info: twin.info || p.info, category: twin.category || p.category, place: twin.place || p.place, photo: twin.photo || p.photo,
+      });
+    }
     const now = stamp();
     const { lastInsertRowid } = db.prepare('INSERT INTO parts (name, info, category, qty, on_way, min_qty, place, photo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
       .run(p.name, p.info ?? '', p.category ?? '', p.qty ?? 0, p.onWay ?? 0, p.minQty ?? 0, p.place ?? '', p.photo ?? '', now, now);

@@ -62,10 +62,10 @@ export function createApp(store: Store, ai: Ai) {
     }
 
     const body = method === 'GET' ? {} : JSON.parse((await read(req, 200_000)).toString() || '{}');
-    if (resource === 'parts' && method === 'POST') return send(res, 201, { op: store.create(body) });
-    if (resource === 'parts' && method === 'PATCH') return send(res, 200, { op: store.change(Number(key), body) });
-    if (resource === 'parts' && method === 'DELETE') return send(res, 200, { op: store.remove(Number(key)) });
-    if (resource === 'batch' && method === 'POST') return send(res, 200, { op: store.batch(body.items) });
+    if (resource === 'parts' && method === 'POST') return send(res, 201, store.create(body));
+    if (resource === 'parts' && method === 'PATCH') return send(res, 200, store.change(Number(key), body));
+    if (resource === 'parts' && method === 'DELETE') return send(res, 200, store.remove(Number(key)));
+    if (resource === 'batch' && method === 'POST') return send(res, 200, store.batch(body.items));
     if (resource === 'undo' && method === 'POST') { store.undo(Number(key)); return send(res, 200, {}); }
     if (resource === 'places' && method === 'PATCH') { store.savePlace(decodeURIComponent(key), body.name); return send(res, 200, {}); }
     if (resource === 'places' && method === 'DELETE') { store.removePlace(decodeURIComponent(key)); return send(res, 200, {}); }

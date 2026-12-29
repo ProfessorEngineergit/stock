@@ -7,6 +7,9 @@ export const fold = (text: string) => text.toLowerCase()
   .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/ohm|ω/g, ' ohm ').replace(/(\d)\s*[x×]\s*(\d)/g, '$1x$2');
 
+const plain = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const sameText = (a: string, b: string) => plain(a) === plain(b);
+
 const words = (text: string) => fold(text).split(/[^a-z0-9]+/).filter(w => w.length > 1);
 
 export function verdictFor(part: Part): Verdict {

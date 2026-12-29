@@ -23,6 +23,7 @@ export function places(view, code) {
     side.innerHTML = `<p class="eyebrow">Schublade</p><h2 class="big">${esc(place.code)}</h2>
       <form id="name" class="row"><input name="name" value="${esc(place.name)}" placeholder="Name, z. B. Kleinteile" aria-label="Name der Schublade" maxlength="60"><button class="btn small">Speichern</button></form>
       ${inside.length ? inside.map(p => { const s = status(p); return `<a class="match" href="/?teil=${p.id}"><span class="thumb">${picture(p)}</span><span class="name"><b>${p.qty}× ${esc(p.name)}</b><small>${esc(p.info)}</small></span><span class="tag ${s.key}">${s.text}</span></a>`; }).join('') : '<p class="empty">Hier liegt noch nichts.</p>'}
+      <p><a class="btn primary" href="/scan?ort=${encodeURIComponent(place.code)}">Hier einräumen</a></p>
       <div class="sticker"><img src="/api/qr/${encodeURIComponent(place.code)}" alt="QR-Code für Schublade ${esc(place.code)}">${inside.length ? '' : '<button type="button" class="btn small danger" data-remove>Schublade entfernen</button>'}</div>`;
   }
 

@@ -351,3 +351,22 @@ nav a { display: flex; align-items: center; gap: 8px; } nav svg { display: none;
   .panel { padding: 20px; } .controls { gap: 10px; justify-content: space-between; } .controls .btn { padding: 11px 10px; font-size: 14px; }
 }
 @media print { #cloud { display: none; } html { background: #fff; } main { padding: 0; } }
+
+/* Putting things away: one field, then the next thing */
+.put form { display: grid; gap: 12px; }
+.put label[for=what] { font-weight: 700; font-size: 18px; }
+.combo { position: relative; }
+.combo input { width: 100%; font-size: 30px; font-weight: 650; padding: 22px 24px; border-radius: 22px; background: #101013; }
+#options { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 8px); margin: 0; padding: 8px; list-style: none; background: #1a1a1f; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 50px -12px #000; }
+#options li { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 15px; cursor: pointer; }
+#options li[aria-selected=true], #options li:hover { background: #ffffff14; }
+#options em { font-style: normal; font-weight: 750; font-size: 20px; color: var(--accent); white-space: nowrap; }
+.put .thumb { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border: 0; border-radius: 14px; overflow: hidden; background: #ffffff0f; padding: 0; }
+.put .thumb.new { font-size: 28px; color: var(--accent); }
+.put .name { flex: 1; min-width: 0; } .put .name b, .put .name small { display: block; overflow-wrap: anywhere; } .put .name b { font-size: 18px; } .put .name small { color: var(--mute); }
+.where { display: flex; align-items: center; gap: 12px; color: var(--mute); } .where select { flex: 1; max-width: 260px; color: var(--ink); }
+.seen { color: var(--mute); margin: 22px 0 10px; } #found .chips { margin: 0; }
+.tray { list-style: none; margin: 24px 0 0; padding: 0; } .tray li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); } .tray .empty { display: block; }
+.tray .stepper { flex: none; } .tray .stepper b { min-width: 44px; text-align: center; font-size: 22px; font-weight: 800; } .tray .stepper button { width: 42px; height: 46px; }
+@media (max-width: 860px) { .viewfinder { aspect-ratio: 16/10; } .combo input { font-size: 24px; padding: 18px 20px; } }
+.viewfinder .drop { position: absolute; z-index: 2; right: 24px; bottom: 24px; } .viewfinder .drop[hidden] { display: none; }

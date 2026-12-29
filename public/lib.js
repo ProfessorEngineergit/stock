@@ -29,7 +29,9 @@ export function toast(text, undoOp, after) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.innerHTML = `<span>${esc(text)}</span>${undoOp ? '<button type="button">Rückgängig</button>' : ''}`;
+  // Typing fast leaves a trail of these, two are enough.
   $('#toasts').append(el);
+  while ($('#toasts').children.length > 2) $('#toasts').firstElementChild.remove();
   let timer;
   const arm = ms => { clearTimeout(timer); timer = setTimeout(() => el.remove(), ms); };
   el.onpointerenter = () => clearTimeout(timer);
@@ -45,11 +47,11 @@ export function toast(text, undoOp, after) {
 // Run a change, reload, redraw, offer to take it back.
 export async function change(method, path, body, message, redraw) {
   try {
-    const { op } = await api(method, path, body);
+    const done = await api(method, path, body);
     await load();
     redraw?.();
-    toast(message, op, redraw);
-    return true;
+    toast(typeof message === 'function' ? message(done) : message, done.op, redraw);
+    return done;
   } catch (error) {
     toast(error.message);
     return false;
@@ -62,7 +64,7 @@ export function status(p) {
   return p.onWay ? { key: 'way', text: `+${p.onWay} unterwegs` } : { key: 'ok', text: 'da' };
 }
 
-export const fold = s => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/ω/g, 'ohm');
+export const fold = s => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/ω/g, 'ohm').replace(/(\d)\s*[x×]\s*(\d)/g, '$1x$2');
 
 export function search(query) {
   const words = fold(query).split(/\s+/).filter(Boolean);
