@@ -1,0 +1,15 @@
+services:
+  stock:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8753:8753"
+    volumes:
+      - data:/data
+    environment:
+      # Optional: photo recognition and smarter matching
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # The address people use, printed into the QR labels
+      STOCK_URL: ${STOCK_URL:-}
+volumes:
+  data:
