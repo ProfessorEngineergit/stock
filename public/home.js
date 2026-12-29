@@ -1,4 +1,4 @@
-import { $, $$, api, cabinet, change, esc, kind, load, picture, search, state, status, toast } from './lib.js';
+import { $, api, change, esc, kind, load, picture, search, state, status, toast } from './lib.js';
 import { openSheet } from './sheet.js';
 import { cloud } from './cloud.js';
 
@@ -33,33 +33,35 @@ export function home(view) {
         <p class="eyebrow">Bevor du bestellst</p>
         <h1>Hab ich das <em>schon?</em></h1>
         <form role="search" class="search"><input id="q" type="search" value="${esc(query)}" placeholder="ESP32, M3, Filament …" aria-label="Bestand durchsuchen" autocomplete="off" enterkeyhint="search"><kbd aria-hidden="true">/</kbd></form>
-        <p class="answer" id="answer" aria-live="polite"></p>
+        <div class="answer" id="answer" aria-live="polite"></div>
       </div>
+      <div id="stage" aria-hidden="true"></div>
     </section>
     <div id="rest"></div>
-    <button type="button" class="fab" data-new>+ Neues Teil</button>`;
+    <button type="button" class="fab" data-new aria-label="Neues Teil">+<span> Neues Teil</span></button>`;
 
-  function answer(list) {
-    if (!query.trim()) return state.parts.length ? `${state.parts.length} Sachen in ${new Set(state.parts.map(p => p.place).filter(Boolean)).size} Schubladen.` : 'Noch ist alles leer.';
-    if (!list.length) return `<strong class="no">Nein.</strong> Davon steht nichts drin.`;
-    const best = list.find(p => p.qty > 0) ?? list.find(p => p.onWay > 0) ?? list[0];
-    const more = list.length > 1 ? ` <span>und ${list.length - 1} weitere Treffer</span>` : '';
-    if (best.qty > 0) return `<strong class="yes">Ja.</strong> ${best.qty}× ${esc(best.name)}${best.place ? ` in <span class="nw">${esc(best.place)}</span>` : ''}.${more}`;
-    if (best.onWay > 0) return `<strong class="way">Unterwegs.</strong> ${best.onWay}× ${esc(best.name)}.${more}`;
-    return `<strong class="no">Leer.</strong> ${esc(best.name)} ist aufgebraucht.${more}`;
+  // The answer comes with the next step, so nobody has to go looking for it.
+  function answer(list, best) {
+    const name = query.trim();
+    if (!name) return state.parts.length ? `<p>${state.parts.length} Sachen in ${new Set(state.parts.map(p => p.place).filter(Boolean)).size} Schubladen.</p>` : '<p>Noch ist alles leer.</p>';
+    if (!best) return `<p><strong class="no">Nein.</strong> Hast du nicht.</p><p class="next"><button type="button" class="btn primary" data-ordered>Ist bestellt</button><button type="button" class="btn" data-create>Liegt hier, eintragen</button></p>`;
+    const more = list.length > 1 ? ` <button type="button" class="link" data-more>${list.length - 1} weitere</button>` : '';
+    const open = `<button type="button" class="btn" data-part="${best.id}">Ansehen</button>`;
+    if (best.qty > 0) return `<p><strong class="yes">Ja.</strong> ${best.qty}× ${esc(best.name)}${best.place ? ` in <a class="nw" href="/orte/${encodeURIComponent(best.place)}">${esc(best.place)}</a>` : ''}.${more}</p><p class="next"><button type="button" class="btn primary" data-take="${best.id}">1 rausgenommen</button>${open}</p>`;
+    if (best.onWay > 0) return `<p><strong class="way">Unterwegs.</strong> ${best.onWay}× ${esc(best.name)}.${more}</p><p class="next"><button type="button" class="btn primary" data-arrived="${best.id}">Ist da</button>${open}</p>`;
+    return `<p><strong class="no">Leer.</strong> ${esc(best.name)} ist aufgebraucht.${more}</p><p class="next"><button type="button" class="btn primary" data-reorder="${best.id}">Ist bestellt</button>${open}</p>`;
   }
 
   function draw() {
     const found = search(query);
-    $('#answer', view).innerHTML = answer(found);
-    const best = found.find(p => p.qty > 0) ?? found[0];
+    const best = found.find(p => p.qty > 0) ?? found.find(p => p.onWay > 0) ?? found[0];
+    $('#answer', view).innerHTML = answer(found, best);
     cloud.show(!query.trim() ? 'cabinet' : best ? kind(best) : 'dust');
-    const wall = `<div id="wall">${cabinet({ open: new Set(query.trim() ? found.map(p => p.place) : []) })}</div>`;
     const rest = $('#rest', view);
 
     if (!state.parts.length) {
-      rest.innerHTML = `<div class="bento">${wall}<section class="panel start"><h2>Fang mit einer Schublade an.</h2><p>Ein Foto reicht, oder trag das erste Teil von Hand ein.</p>
-        <p class="actions"><a class="btn primary" href="/scan">Foto machen</a><button type="button" class="btn" data-new>Von Hand</button><button type="button" class="btn ghost" data-samples>Mit Beispielen ausprobieren</button></p></section></div>`;
+      rest.innerHTML = `<section class="panel start"><h2>Fang mit einer Schublade an.</h2><p>Ein Foto reicht, oder trag das erste Teil von Hand ein.</p>
+        <p class="actions"><a class="btn primary" href="/scan">Foto machen</a><button type="button" class="btn" data-new>Von Hand</button><button type="button" class="btn ghost" data-samples>Mit Beispielen ausprobieren</button></p></section>`;
       return;
     }
 
@@ -71,19 +73,19 @@ export function home(view) {
 
     rest.innerHTML = `
       ${samples ? '<p class="note">Das sind Beispiele. <button type="button" class="link" data-unsample>Wieder entfernen</button></p>' : ''}
-      <div class="bento">${wall}<section class="stats" aria-label="Überblick">
+      ${query.trim() ? '' : `<section class="stats" aria-label="Überblick">
         ${tile('alle', state.parts.length, 'verschiedene Teile')}
         ${tile('unterwegs', coming.reduce((s, p) => s + p.onWay, 0), 'unterwegs')}
         ${tile('knapp', state.parts.filter(FILTERS.knapp).length, 'wird knapp')}
         ${tile('leer', state.parts.filter(FILTERS.leer).length, 'leer')}
-      </section></div>
+      </section>`}
       ${coming.length && !query ? `<section class="coming" aria-label="Unterwegs"><h2>In der Post</h2><ul>${coming.map(p => `<li><button type="button" class="link" data-part="${p.id}">${p.onWay}× ${esc(p.name)}</button><button type="button" class="btn small" data-arrived="${p.id}">Ist da</button></li>`).join('')}</ul></section>` : ''}
-      <div class="chips" role="group" aria-label="Kategorie">${['', ...categories].map(c => `<button type="button" class="chip" data-category="${esc(c)}" aria-pressed="${c === category}">${esc(c) || 'Alles'}</button>`).join('')}</div>
-      ${list.length ? `<ul class="grid">${list.map((p, i) => { const s = status(p); return `<li style="--i:${Math.min(i, 14)}"><button type="button" class="part" data-part="${p.id}">
+      ${!found.length ? '' : `<div class="chips" role="group" aria-label="Kategorie">${['', ...categories].map(c => `<button type="button" class="chip" data-category="${esc(c)}" aria-pressed="${c === category}">${esc(c) || 'Alles'}</button>`).join('')}</div>`}
+      ${!found.length ? '' : list.length ? `<ul class="grid">${list.map((p, i) => { const s = status(p); return `<li style="--i:${Math.min(i, 14)}"><button type="button" class="part" data-part="${p.id}">
           <span class="pic">${picture(p)}<span class="tag ${s.key}">${s.text}</span></span>
           <span class="body"><b>${esc(p.name)}</b><small>${esc(p.info) || '&nbsp;'}</small>
           <span class="row"><span class="qty">${p.qty}×</span><span class="code">${esc(p.place) || '?'}</span></span></span></button></li>`; }).join('')}</ul>`
-        : `<p class="empty">Nichts davon. ${query ? 'Dann darfst du es bestellen.' : 'In diesem Filter liegt gerade nichts.'}</p>`}
+        : `<p class="empty">Nichts davon. ${filter !== 'alle' || category ? '<button type="button" class="link" data-reset>Filter weg</button>' : 'Dann darfst du es bestellen.'}</p>`}
       <p class="foot"><a href="/api/export" download>Alles als JSON sichern</a></p>`;
   }
 
@@ -91,17 +93,26 @@ export function home(view) {
   input.oninput = () => { query = input.value; remember(); draw(); };
   $('form', view).onsubmit = e => { e.preventDefault(); input.blur(); };
 
+  const find = id => state.parts.find(p => p.id === Number(id));
+
   view.onclick = async e => {
     const hit = e.target.closest('button');
     if (!hit) return;
+    const { take, reorder } = hit.dataset;
+    if (take) { const p = find(take); if (await change('PATCH', 'parts/' + take, { qty: p.qty - 1 }, `1× ${p.name} rausgenommen`, draw)) cloud.pulse(); return; }
+    if (reorder) return void change('PATCH', 'parts/' + reorder, { onWay: 1 }, `${find(reorder).name} ist unterwegs`, draw);
+    if ('ordered' in hit.dataset) return void change('POST', 'parts', { name: query.trim(), onWay: 1 }, `${query.trim()} ist unterwegs`, draw);
+    if ('create' in hit.dataset) return openSheet(0, draw, { name: query.trim() });
+    if ('reset' in hit.dataset) { filter = 'alle'; category = ''; remember(); return draw(); }
+    if ('more' in hit.dataset) return $('#rest', view).scrollIntoView({ behavior: 'smooth' });
     const { part, filter: f, category: k, arrived } = hit.dataset;
     if (part) openSheet(Number(part), draw);
     else if ('new' in hit.dataset) openSheet(0, draw);
     else if (f) { filter = filter === f ? 'alle' : f; remember(); draw(); }
     else if (k !== undefined) { category = k; remember(); draw(); }
     else if (arrived) {
-      const p = state.parts.find(x => x.id === Number(arrived));
-      if (await change('PATCH', 'parts/' + p.id, { qty: p.qty + p.onWay, onWay: 0 }, `${p.name} ist eingeräumt`, draw)) pull(p.place);
+      const p = find(arrived);
+      if (await change('PATCH', 'parts/' + p.id, { qty: p.qty + p.onWay, onWay: 0 }, `${p.name} ist eingeräumt`, draw)) cloud.pulse();
     } else if ('samples' in hit.dataset) {
       try {
         const { op } = await api('POST', 'batch', { items: SAMPLES });
@@ -117,15 +128,8 @@ export function home(view) {
   };
 
   draw();
+  if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
   const wanted = Number(params.get('teil'));
   if (wanted) openSheet(wanted, draw);
   return draw;
-}
-
-export function pull(code) {
-  cloud.pulse();
-  const drawer = $$('.drawer').find(d => d.dataset.code === code);
-  if (!drawer) return;
-  drawer.classList.add('pulled');
-  setTimeout(() => drawer.classList.remove('pulled'), 1400);
 }

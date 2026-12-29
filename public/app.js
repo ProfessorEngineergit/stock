@@ -24,17 +24,7 @@ async function start() {
 }
 
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-act=reload]')) return void // The light on the edge of a pane follows the pointer.
-addEventListener('pointermove', e => {
-  for (const pane of $$('.panel, .stat, .part, .cabinet, .verdict, .coming')) {
-    const box = pane.getBoundingClientRect();
-    if (box.bottom < -200 || box.top > innerHeight + 200) continue;
-    pane.style.setProperty('--x', `${e.clientX - box.left}px`);
-    pane.style.setProperty('--y', `${e.clientY - box.top}px`);
-  }
-}, { passive: true });
-
-start();
+  if (e.target.closest('[data-act=reload]')) return void start();
   const a = e.target.closest('a[href^="/"]');
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download')) return;
   e.preventDefault();
@@ -53,15 +43,5 @@ document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !current || $('#sheet').open || /input|textarea|select/i.test(document.activeElement.tagName)) return;
   try { await load(); current(); } catch { /* the offline bar already says so */ }
 });
-
-// The light on the edge of a pane follows the pointer.
-addEventListener('pointermove', e => {
-  for (const pane of $$('.panel, .stat, .part, .cabinet, .verdict, .coming')) {
-    const box = pane.getBoundingClientRect();
-    if (box.bottom < -200 || box.top > innerHeight + 200) continue;
-    pane.style.setProperty('--x', `${e.clientX - box.left}px`);
-    pane.style.setProperty('--y', `${e.clientY - box.top}px`);
-  }
-}, { passive: true });
 
 start();

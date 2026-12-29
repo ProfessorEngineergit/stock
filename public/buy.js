@@ -12,7 +12,7 @@ export function buy(view) {
   const ordered = new Set();
 
   view.innerHTML = `<div class="narrow">
-    <p class="eyebrow">Vor dem Kauf</p><h1>Warte <em>kurz.</em></h1>
+    <p class="eyebrow">Einkauf</p><h1>Warte <em>kurz.</em></h1>
     <p class="sub">Warenkorb oder Stichworte rein, eine Zeile pro Teil.${state.ai ? ' Ein Screenshot geht auch, einfach einfügen.' : ''}</p>
     <form class="panel">
       <textarea aria-label="Was willst du kaufen?" placeholder="ESP32 S3 Board&#10;PETG orange&#10;Heißklebepistole">${esc(localStorage.getItem('cart') ?? '')}</textarea>

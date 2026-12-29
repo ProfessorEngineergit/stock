@@ -3,11 +3,11 @@
 A small, self-hosted inventory for the parts in my DIY corner. I keep ordering things I already have, and
 forgetting what I ordered. Stock should answer one question before I check out: do I have this already?
 
-![Searching for esp: the answer is yes, and the drawer with it slides open](docs/screenshot.jpg)
+![Searching for a screw: the answer is yes, 14 in drawer C-01, next to a screw made of points](docs/screenshot.jpg)
 
 It runs, and it is young. The interface is in German for now.
 
-Type "esp32" and the right drawer slides open. Add parts by hand or from a photo, check a shopping list
+Type "esp32" and it answers: yes, three, in drawer A-01. A cloud of points takes the shape of the part. Add parts by hand or from a photo, check a shopping list
 before you order, keep track of what is still in the mail, print a QR label for every drawer. Every change
 can be taken back.
 

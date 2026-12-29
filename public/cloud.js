@@ -1,7 +1,7 @@
 import { state } from './lib.js';
 
 // A few thousand points that take the shape of what you are looking for.
-const COUNT = matchMedia('(max-width: 860px)').matches ? 4500 : 9000;
+const COUNT = matchMedia('(max-width: 860px)').matches ? 7000 : 18000;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TAU = Math.PI * 2, rnd = Math.random;
 
@@ -27,6 +27,9 @@ const hex = (r, h, y, heat = 0) => () => {
   return [(Math.cos(a) * (1 - k) + Math.cos(b) * k) * r * s, y + (s < 1 ? (rnd() < .5 ? -.5 : .5) : rnd() - .5) * h, (Math.sin(a) * (1 - k) + Math.sin(b) * k) * r * s, heat];
 };
 const thread = (r, y0, y1, turns, heat) => () => { const k = rnd(), t = k * turns * TAU; return [Math.cos(t) * r, y0 + k * (y1 - y0), Math.sin(t) * r, heat]; };
+
+// Flat things are shown from further above, or you only see their edge.
+const TILT = { nut: .85, board: .8, light: .75, cabinet: .16, screw: .3, tool: .1 };
 
 const SHAPES = {
   screw: () => [[3, tube(0, .78, 0, .5, .42)], [1, hex(.24, .1, .98, 1)], [2, tube(0, -.2, 0, .24, 1.54, 0, .1)], [4, thread(.31, .5, -.97, 13, 1)]],
@@ -93,14 +96,14 @@ if (gl) {
     gl.enableVertexAttribArray(where); gl.vertexAttribPointer(where, width, gl.FLOAT, false, 0, 0);
   };
 
-  const sizes = Float32Array.from({ length: COUNT }, () => 1 + rnd() * rnd() * 1.9);
+  const sizes = Float32Array.from({ length: COUNT }, () => 1.1 + rnd() * rnd() * 2.6);
   const pace = Float32Array.from({ length: COUNT }, () => .035 + rnd() * .075);
   const now = sample('dust'), out = new Float32Array(COUNT * 4), push = new Float32Array(COUNT * 2);
   attribute('s', 1, sizes, gl.STATIC_DRAW);
   attribute('p', 4, out, gl.DYNAMIC_DRAW); // stays bound, it is rewritten every frame
 
   let target = now.slice(), name = '', where = 'hero', w = 0, h = 0, dpr = 1, kick = 0, frame = 0, last = 0;
-  let mx = -9999, my = -9999, tiltX = 0, tiltY = 0, alpha = 0, cx = 0, cy = 0, scale = 1;
+  let mx = -9999, my = -9999, tiltX = 0, tiltY = 0, alpha = 0, cx = 0, cy = 0, scale = 1, lean = .3;
 
   const resize = () => {
     w = innerWidth; h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
@@ -115,19 +118,21 @@ if (gl) {
     // The same pace on a 60 Hz and a 120 Hz screen, and after a pause.
     const dt = Math.min(12, Math.max(.2, (time - last) / 16.7)), slow = .9 ** dt; last = time;
     const narrow = w < 860, hero = where === 'hero';
-    const goalX = narrow ? w / 2 : hero ? Math.min(w * .73, w / 2 + 330) : Math.min(w * .84, w / 2 + 470);
-    const goalY = (narrow ? 205 : hero ? 300 : 190) - scrollY * .7;
-    const goalScale = narrow ? (hero ? 74 : 40) : hero ? 158 : 74;
-    const goalAlpha = (hero ? 1 : narrow ? .25 : .7) * Math.max(0, 1 - scrollY / 420);
+    // On the first page the picture fills the space the layout leaves for it, so it scrolls along.
+    const box = hero && document.querySelector('#stage')?.getBoundingClientRect();
+    const goalX = box ? box.left + box.width / 2 : narrow ? w - 62 : Math.min(w * .84, w / 2 + 470);
+    const goalY = box ? box.top + box.height / 2 : (narrow ? 66 : 190) - scrollY * .6;
+    const goalScale = box ? Math.min(box.height * .41, box.width * .4) : narrow ? 36 : 105;
+    const goalAlpha = (hero ? 1 : narrow ? .8 : .7) * Math.max(0, 1 - scrollY / (hero ? h * .9 : 420));
     const ease = cx && !still ? Math.min(1, .09 * dt) : 1;
-    cx += (goalX - cx) * ease; cy = goalY; scale += (goalScale - scale) * ease; alpha += (goalAlpha - alpha) * (still ? 1 : Math.min(1, .08 * dt));
+    cx += (goalX - cx) * ease; cy = goalY; scale += (goalScale - scale) * ease; lean += ((TILT[name] ?? .3) - lean) * (still ? 1 : Math.min(1, .06 * dt)); alpha += (goalAlpha - alpha) * (still ? 1 : Math.min(1, .08 * dt));
 
     if (alpha > .004) {
       const near = mx > -999;
       tiltY += ((near ? (mx - cx) / w : 0) * 1.1 - tiltY) * Math.min(1, .05 * dt);
       tiltX += ((near ? (my - cy) / h : 0) * .8 - tiltX) * Math.min(1, .05 * dt);
-      const ry = tiltY + (still ? -.5 : Math.sin(time * .00028) * .5 - .35), rx = tiltX + .28;
-      const sy = Math.sin(ry), cosy = Math.cos(ry), sx = Math.sin(rx), cosx = Math.cos(rx), reach = narrow ? 60 : 105;
+      const ry = tiltY + (still ? -.5 : Math.sin(time * .00028) * .5 - .35), rx = tiltX + lean;
+      const sy = Math.sin(ry), cosy = Math.cos(ry), sx = Math.sin(rx), cosx = Math.cos(rx), reach = narrow ? 80 : hero ? 190 : 110;
       kick *= .93 ** dt;
       for (let i = 0, a = 0, b = 0; i < COUNT; i++, a += 4, b += 2) {
         const k = still ? 1 : Math.min(1, pace[i] * dt);
@@ -136,7 +141,7 @@ if (gl) {
         const x1 = x * cosy + z * sy, z1 = z * cosy - x * sy, y1 = y * cosx - z1 * sx, z2 = y * sx + z1 * cosx;
         const far = 4.2 / (4.2 - z2), px = cx + x1 * scale * far, py = cy - y1 * scale * far;
         const dx = px + push[b] - mx, dy = py + push[b + 1] - my, d = Math.hypot(dx, dy) || 1;
-        if (d < reach && !still) { const f = (1 - d / reach) ** 2 * 9 * Math.min(dt, 2); push[b] += dx / d * f; push[b + 1] += dy / d * f; }
+        if (d < reach && !still) { const f = (1 - d / reach) ** 2 * 13 * Math.min(dt, 2); push[b] += dx / d * f; push[b + 1] += dy / d * f; }
         push[b] *= slow; push[b + 1] *= slow;
         out[a] = px + push[b]; out[a + 1] = py + push[b + 1]; out[a + 2] = z2;
         out[a + 3] = Math.min(1, now[a + 3] + Math.hypot(push[b], push[b + 1]) * .018);
