@@ -30,8 +30,5 @@ Small parts will be miscounted and values mixed up, so uncertain results are mar
 
 ## Order
 
-1. Mockup
-2. Parts, drawers, database
-3. Photo input
-4. Check before buying
-5. Labels, container image, install guide
+Parts, drawers, undo, photo input, the check before buying and the labels are built. Next: try it with real
+parts and real photos, then an English interface.

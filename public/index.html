@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2ede3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
+<title>Stock</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="/"><i aria-hidden="true"></i>stock</a>
+  <nav aria-label="Hauptmenü">
+    <a href="/">Bestand</a><a href="/scan">Scannen</a><a href="/kaufen">Vor dem Kauf</a><a href="/orte">Schubladen</a>
+  </nav>
+</header>
+<p class="offline" id="offline" role="alert" hidden>Keine Verbindung zum Server. <button type="button" data-act="reload">Noch mal versuchen</button></p>
+<main id="view" tabindex="-1"><p class="empty">Ich schaue in die Schubladen …</p></main>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
