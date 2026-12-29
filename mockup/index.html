@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stock · Bestand</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <h1>Hab ich das<br>schon?</h1>
+  <p class="sub">Alles, was hier im Haus liegt oder gerade unterwegs ist.</p>
+  <form class="search" role="search" id="form">
+    <input id="q" name="q" type="search" placeholder="ESP32, M3, Filament …" aria-label="Bestand durchsuchen" autocomplete="off">
+    <a class="btn primary" href="scan.html">Scannen</a>
+  </form>
+  <div class="stats" id="stats"></div>
+  <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<dialog id="detail" aria-labelledby="d-name"><div class="inner"></div></dialog>
+
+<script src="app.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const q = $("#q"), grid = $("#grid"), dlg = $("#detail");
+let filter = "Alle";
+q.value = new URLSearchParams(location.search).get("q") || "";
+
+function render() {
+  const all = Store.all();
+  const cats = ["Alle", "Unterwegs", "Wird knapp", ...new Set(all.map(p => p.cat))];
+  let list = q.value.trim() ? findParts(q.value) : all;
+  if (filter === "Unterwegs") list = list.filter(p => p.way);
+  else if (filter === "Wird knapp") list = list.filter(p => status(p).cls === "warn");
+  else if (filter !== "Alle") list = list.filter(p => p.cat === filter);
+
+  $("#stats").innerHTML = [
+    [all.length, "verschiedene Teile"],
+    [all.reduce((s, p) => s + p.qty, 0), "Stück insgesamt"],
+    [all.reduce((s, p) => s + (p.way || 0), 0), "unterwegs"],
+    [all.filter(p => status(p).cls === "warn").length, "wird knapp"]
+  ].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("");
+
+  $("#chips").innerHTML = cats.map(c => `<button type="button" class="chip" aria-pressed="${c === filter}">${esc(c)}</button>`).join("");
+
+  grid.innerHTML = list.length ? list.map((p, i) => {
+    const s = status(p);
+    return `<button type="button" class="part" data-id="${p.id}" style="animation-delay:${i * 35}ms">
+      <span class="pic">${icon(p.icon)}<span class="tag ${s.cls}">${s.text}</span></span>
+      <span class="body"><h3>${esc(p.name)}</h3><small>${esc(p.info)}</small>
+      <span class="row"><span class="qty">${p.qty}×</span><span class="loc">${p.loc}</span></span></span>
+    </button>`;
+  }).join("") : `<p class="empty">Nichts gefunden. Dann darfst du es kaufen.</p>`;
+}
+
+function open(id) {
+  const p = Store.all().find(i => i.id === id), s = status(p);
+  dlg.firstElementChild.innerHTML = `
+    <p class="eyebrow">${esc(p.cat)}</p>
+    <h2 id="d-name" style="margin:0 0 6px">${esc(p.name)}</h2>
+    <span class="tag ${s.cls}">${s.text}</span>
+    <dl>
+      <dt>Details</dt><dd>${esc(p.info)}</dd>
+      <dt>Liegt in</dt><dd><a href="orte.html?ort=${p.loc}">${p.loc}</a></dd>
+      <dt>Anzahl</dt><dd><span class="stepper"><button type="button" data-d="-1" aria-label="Eins weniger">−</button><b class="qty">${p.qty}</b><button type="button" data-d="1" aria-label="Eins mehr">+</button></span></dd>
+      <dt>Erfasst</dt><dd>${p.added}</dd>
+    </dl>
+    ${p.way ? `<button type="button" class="btn primary" data-arrived>Ist angekommen</button> ` : ""}
+    <button type="button" class="btn" data-close>Schließen</button>`;
+  dlg.dataset.id = id;
+  if (!dlg.open) dlg.showModal();
+}
+
+dlg.addEventListener("click", e => {
+  const id = Number(dlg.dataset.id);
+  if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+  const d = e.target.closest("[data-d]");
+  if (d) Store.patch(id, p => p.qty = Math.max(0, p.qty + Number(d.dataset.d)));
+  else if (e.target.closest("[data-arrived]")) { Store.patch(id, p => { p.qty += p.way; delete p.way; }); toast("Eingeräumt"); }
+  else return;
+  render(); open(id);
+});
+grid.addEventListener("click", e => { const b = e.target.closest(".part"); if (b) open(Number(b.dataset.id)); });
+$("#chips").addEventListener("click", e => { if (e.target.matches(".chip")) { filter = e.target.textContent; render(); } });
+q.addEventListener("input", render);
+$("#form").addEventListener("submit", e => e.preventDefault());
+document.addEventListener("keydown", e => { if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+render();
+</script>
+</body>
+</html>

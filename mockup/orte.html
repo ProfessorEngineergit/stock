@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stock · Orte</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <p class="eyebrow">Orte</p>
+  <h1>Wo liegt's?</h1>
+  <p class="sub">Jede Schublade hat einen Aufkleber. Scannen öffnet genau diese Seite.</p>
+  <div class="split">
+    <div class="cabinet" id="cab" role="group" aria-label="Schubladen"></div>
+    <section class="panel" id="side" aria-live="polite"></section>
+  </div>
+</main>
+<script src="app.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let current = new URLSearchParams(location.search).get("ort") || "A-01";
+
+// Sieht aus wie ein QR-Code, ist im Mockup aber nur Muster.
+function fakeQr(seed) {
+  let h = [...seed].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), cells = "";
+  const finder = (x, y) => `<path d="M${x} ${y}h7v7h-7z M${x+1} ${y+1}v5h5v-5z" fill-rule="evenodd"/><path d="M${x+2} ${y+2}h3v3h-3z"/>`;
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+    h = (h * 1103515245 + 12345) >>> 0;
+    if ((x < 8 && (y < 8 || y > 12)) || (x > 12 && y < 8)) continue;
+    if (h & 65536) cells += `M${x} ${y}h1v1h-1z`;
+  }
+  return `<svg class="qr" viewBox="0 0 21 21" fill="#111" shape-rendering="crispEdges" role="img" aria-label="Aufkleber ${seed}"><path d="${cells}"/>${finder(0,0)}${finder(14,0)}${finder(0,14)}</svg>`;
+}
+
+function render() {
+  const all = Store.all();
+  $("#cab").innerHTML = PLACES.map(pl => {
+    const n = all.filter(p => p.loc === pl).length;
+    return `<button type="button" class="drawer" data-p="${pl}" aria-pressed="${pl === current}"><b>${pl}</b><small>${n ? n + (n === 1 ? " Teil" : " Teile") : "frei"}</small></button>`;
+  }).join("");
+  const inside = all.filter(p => p.loc === current);
+  $("#side").innerHTML = `<p class="eyebrow">Schublade</p><h2 style="margin:0 0 14px;font-size:34px">${esc(current)}</h2>
+    ${inside.length ? inside.map(p => { const s = status(p); return `<div class="match">${icon(p.icon)}<div class="name"><b><a href="index.html?q=${encodeURIComponent(p.name)}">${esc(p.name)}</a></b><br><small>${p.qty}×</small></div><span class="tag ${s.cls}">${s.text}</span></div>`; }).join("") : '<p class="empty">Hier liegt noch nichts.</p>'}
+    <div class="row" style="align-items:flex-end;margin-top:20px">${fakeQr(current)}<button type="button" class="btn" onclick="window.print()">Aufkleber drucken</button></div>`;
+}
+$("#cab").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) { current = b.dataset.p; render(); } });
+render();
+</script>
+</body>
+</html>
