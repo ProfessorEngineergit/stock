@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2ede3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#060607">
+<meta name="color-scheme" content="dark">
+<link rel="preload" href="/exo-2.woff2" as="font" type="font/woff2" crossorigin>
 <title>Stock</title>
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
@@ -12,10 +13,14 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<canvas id="cloud" aria-hidden="true"></canvas>
 <header class="top">
   <a class="logo" href="/"><i aria-hidden="true"></i>stock</a>
   <nav aria-label="Hauptmenü">
-    <a href="/">Bestand</a><a href="/scan">Scannen</a><a href="/kaufen">Vor dem Kauf</a><a href="/orte">Schubladen</a>
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Bestand</span></a>
+    <a href="/scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg><span>Scannen</span></a>
+    <a href="/kaufen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.500 11h10L20 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="16.500" cy="19.500" r="1.500"/></svg><span>Einkauf</span></a>
+    <a href="/orte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10.500 6h3M10.500 12h3M10.500 18h3"/></svg><span>Schubladen</span></a>
   </nav>
 </header>
 <p class="offline" id="offline" role="alert" hidden>Keine Verbindung zum Server. <button type="button" data-act="reload">Noch mal versuchen</button></p>

@@ -1,6 +1,8 @@
 import { $, api, cabinet, esc, load, picture, state, status, toast } from './lib.js';
+import { cloud } from './cloud.js';
 
 export function places(view, code) {
+  cloud.show('cabinet');
   let current = code || state.places[0]?.code;
 
   view.innerHTML = `<p class="eyebrow">Schubladen</p><h1>Wo <em>liegt's?</em></h1>

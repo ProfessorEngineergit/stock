@@ -10,7 +10,7 @@ import { checkByWords } from './match.ts';
 
 const qrcode = createRequire(import.meta.url)('qrcode-generator');
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
 
 function send(res: ServerResponse, status: number, body: unknown, type = 'application/json', extra: Record<string, string> = {}) {
@@ -91,7 +91,7 @@ export function createApp(store: Store, ai: Ai) {
       const [, first, second] = url.pathname.split('/');
       let file = join(PUBLIC, 'index.html');
       if (first === 'photos' && /^[a-f0-9-]+\.jpg$/.test(second ?? '')) file = join(store.dir, 'photos', second);
-      else if (/^[a-z0-9-]+\.(css|js|svg|webmanifest)$/.test(first ?? '') && !second) file = join(PUBLIC, first);
+      else if (/^[a-z0-9-]+\.(css|js|svg|webmanifest|woff2)$/.test(first ?? '') && !second) file = join(PUBLIC, first);
       else if (!['', 'scan', 'kaufen', 'orte'].includes(first ?? '')) throw new Problem(404, 'Gibt es nicht');
       if (!existsSync(file)) throw new Problem(404, 'Gibt es nicht');
 

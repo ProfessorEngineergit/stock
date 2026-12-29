@@ -3,6 +3,7 @@ import { home } from './home.js';
 import { scan } from './scan.js';
 import { buy } from './buy.js';
 import { places } from './places.js';
+import { cloud } from './cloud.js';
 
 const view = $('#view');
 let current = null;
@@ -13,6 +14,7 @@ function route() {
   if ($('#sheet').open) $('#sheet').close();
   const [, first = '', second] = location.pathname.split('/');
   current = first === 'scan' ? scan(view) : first === 'kaufen' ? buy(view) : first === 'orte' ? places(view, second && decodeURIComponent(second)) : home(view);
+  cloud.stage(first ? 'side' : 'hero');
   for (const a of $$('nav a')) a.toggleAttribute('aria-current', a.pathname === '/' + first);
 }
 

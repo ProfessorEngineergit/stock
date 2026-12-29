@@ -1,4 +1,5 @@
 import { $, api, change, esc, picture, shrink, state, status, toast } from './lib.js';
+import { cloud } from './cloud.js';
 
 const HEAD = {
   have: ['Hast du schon.', 'yes'], way: ['Ist schon unterwegs.', 'way'], empty: ['Ist leer.', 'no'],
@@ -6,11 +7,12 @@ const HEAD = {
 };
 
 export function buy(view) {
+  cloud.show('parcel');
   let results = JSON.parse(sessionStorage.getItem('checked') ?? 'null'), shotName = '';
   const ordered = new Set();
 
   view.innerHTML = `<div class="narrow">
-    <p class="eyebrow">Vor dem Kauf</p><h1>Warte <em>kurz.</em></h1>
+    <p class="eyebrow">Einkauf</p><h1>Warte <em>kurz.</em></h1>
     <p class="sub">Warenkorb oder Stichworte rein, eine Zeile pro Teil.${state.ai ? ' Ein Screenshot geht auch, einfach einfügen.' : ''}</p>
     <form class="panel">
       <textarea aria-label="Was willst du kaufen?" placeholder="ESP32 S3 Board&#10;PETG orange&#10;Heißklebepistole">${esc(localStorage.getItem('cart') ?? '')}</textarea>
@@ -63,6 +65,8 @@ export function buy(view) {
       sessionStorage.setItem('checked', JSON.stringify(results));
     } catch (error) { results = null; toast(error.message); }
     button.disabled = false;
+    if (results?.length) cloud.show(results.some(r => r.verdict === 'missing') ? 'parcel' : 'cabinet');
+    cloud.pulse();
     draw();
   };
 

@@ -1,10 +1,12 @@
 import { $, api, change, esc, placeOptions, shrink, state, toast } from './lib.js';
+import { cloud } from './cloud.js';
 
 // What was found survives a reload, a phone call or a wrong tap.
 const keep = draft => draft ? sessionStorage.setItem('scan', JSON.stringify(draft)) : sessionStorage.removeItem('scan');
 const kept = () => { try { return JSON.parse(sessionStorage.getItem('scan')); } catch { return null; } };
 
 export function scan(view) {
+  cloud.show('lens');
   let draft = kept(), stream = null, busy = false;
 
   view.innerHTML = `
@@ -55,7 +57,7 @@ export function scan(view) {
     if (!draft) return void (result.innerHTML = '<p class="empty">Noch nichts. Mach ein Foto.</p>');
     result.innerHTML = `${draft.error ? `<p class="note bad">${esc(draft.error)} <button type="button" class="link" data-again>Noch mal erkennen</button></p>` : ''}
       ${draft.items.length ? `<ul class="found">${draft.items.map(row).join('')}</ul>` : '<p class="empty">Ich habe nichts erkannt. Trag es selbst ein.</p>'}
-      <button type="button" class="link" data-add>＋ Zeile</button>
+      <button type="button" class="link" data-add>+ Zeile</button>
       <label class="field"><span>Neues kommt nach</span><select id="place">${placeOptions(draft.place)}</select></label>
       <footer><button type="button" class="btn" data-discard>Verwerfen</button><button type="button" class="btn primary" data-save>Übernehmen</button></footer>`;
   }
@@ -118,7 +120,7 @@ export function scan(view) {
         ? { id: x.matchId, add: Number(x.qty) || 1 }
         : { name: x.name, info: x.info, category: x.category, qty: Number(x.qty) || 1, place: draft.place, photo: draft.photo });
       if (!items.length) return toast('Hak etwas an und gib ihm einen Namen');
-      if (await change('POST', 'batch', { items }, items.length === 1 ? '1 Teil eingeräumt' : `${items.length} Teile eingeräumt`)) { draft = null; keep(null); draw(); }
+      if (await change('POST', 'batch', { items }, items.length === 1 ? '1 Teil eingeräumt' : `${items.length} Teile eingeräumt`)) { cloud.pulse(); draft = null; keep(null); draw(); }
     }
   };
 
