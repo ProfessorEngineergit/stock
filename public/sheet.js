@@ -57,9 +57,10 @@ export function openSheet(id, redraw, preset = {}) {
   form.onsubmit = async e => {
     e.preventDefault();
     if (!form.name.value.trim()) return form.name.focus();
+    const known = new Set(state.parts.map(x => x.id));
     const ok = p.id
       ? await change('PATCH', 'parts/' + p.id, fields(), 'Gespeichert', redraw)
-      : await change('POST', 'parts', fields(), 'Angelegt', redraw);
+      : await change('POST', 'parts', fields(), ({ ids }) => known.has(ids[0]) ? 'Hattest du schon, ist dazugezählt' : 'Angelegt', redraw);
     if (ok) close();
   };
 

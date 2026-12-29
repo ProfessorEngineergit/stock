@@ -125,3 +125,17 @@ test('a cut-off answer is an error, not a result', async () => {
   stopReason = 'end_turn';
   assert.equal(res.status, 502);
 });
+
+test('the same thing twice is one part with two of it, another size is not', async () => {
+  const before = (await parts()).length;
+  await call('POST', 'parts', { name: 'ESP32-C6', qty: 1 });
+  const again = await call('POST', 'batch', { items: [{ name: 'esp32 c6', qty: 1, place: 'A-02' }] });
+  let twin = (await parts()).filter((p: any) => /esp32.c6/i.test(p.name));
+  assert.deepEqual([twin.length, twin[0].qty, twin[0].place], [1, 2, 'A-02']);
+  await call('POST', `undo/${again.data.op}`);
+  twin = (await parts()).filter((p: any) => /esp32.c6/i.test(p.name));
+  assert.deepEqual([twin[0].qty, twin[0].place], [1, '']);
+  await call('POST', 'batch', { items: [{ name: 'Mutter', info: 'M4', qty: 1 }, { name: 'Mutter', info: 'M5', qty: 1 }, { name: 'Mutter', info: 'M5', qty: 3 }] });
+  assert.deepEqual((await parts()).filter((p: any) => p.name === 'Mutter').map((p: any) => p.qty).sort(), [1, 4]);
+  assert.equal((await parts()).length, before + 3);
+});

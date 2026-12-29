@@ -5,7 +5,7 @@ The test: I stop searching my drawers and old orders before I buy something.
 ## In it
 
 - Parts with count, drawer and state: here, on the way, running low, empty
-- Adding by photo, one part or many, nothing saved without a tick
+- Adding by typing, with suggestions; the same thing twice is one entry. A photo can go with it, and what the AI sees there is only offered, never saved by itself
 - Checking a shopping list, link or screenshot against what is there
 - Drawers with a printed QR label
 
@@ -24,7 +24,7 @@ One TypeScript service that serves the page and the data, SQLite, photos as file
 container. Access control is left to what you put in front of it, such as a VPN or an authenticating proxy.
 
 Photo recognition and matching use Claude Haiku with a fixed JSON schema. The key stays on the server.
-Photos you scan are sent to Anthropic for that. A local model may come later.
+Photos you scan are sent to Anthropic for that. There is no local model, on purpose.
 
 Small parts will be miscounted and values mixed up, so uncertain results are marked.
 

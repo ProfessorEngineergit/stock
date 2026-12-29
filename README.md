@@ -7,7 +7,7 @@ forgetting what I ordered. Stock should answer one question before I check out: 
 
 It runs, and it is young. The interface is in German for now.
 
-Type "esp32" and it answers: yes, three, in drawer A-01. A cloud of points takes the shape of the part. Add parts by hand or from a photo, check a shopping list
+Type "esp32" and it answers: yes, three, in drawer A-01. A cloud of points takes the shape of the part. Type `30 M3x8`, press Enter, type the next thing: what you already have is suggested and counted up, so two ESP32 are one entry with a two. A photo is optional. You can also check a shopping list
 before you order, keep track of what is still in the mail, print a QR label for every drawer. Every change
 can be taken back.
 

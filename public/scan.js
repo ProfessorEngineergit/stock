@@ -1,133 +1,198 @@
-import { $, api, change, esc, placeOptions, shrink, state, toast } from './lib.js';
+import { $, api, change, esc, kind, picture, placeOptions, shrink, state, toast } from './lib.js';
 import { cloud } from './cloud.js';
+import { kinPlace, parse, split, suggest } from './quick.js';
+import { openSheet } from './sheet.js';
 
-// What was found survives a reload, a phone call or a wrong tap.
-const keep = draft => draft ? sessionStorage.setItem('scan', JSON.stringify(draft)) : sessionStorage.removeItem('scan');
-const kept = () => { try { return JSON.parse(sessionStorage.getItem('scan')); } catch { return null; } };
+const CATEGORY = { board: 'Elektronik', light: 'Elektronik', screw: 'Schrauben', nut: 'Schrauben', spool: '3D-Druck', plug: 'Strom', tool: 'Werkzeug', box: '' };
+
+// Photo, drawer and the list survive a reload or a phone call.
+const kept = () => { try { return JSON.parse(sessionStorage.getItem('putaway')) ?? {}; } catch { return {}; } };
 
 export function scan(view) {
+  const now = { photo: '', place: '', found: [], ids: [], ...kept() };
+  const asked = new URLSearchParams(location.search).get('ort');
+  if (asked && state.places.some(p => p.code === asked)) now.place = asked;
+  if (!state.places.some(p => p.code === now.place)) now.place = '';
+  const keep = () => sessionStorage.setItem('putaway', JSON.stringify(now));
+  let stream = null, looking = 0, options = [], at = 0, queue = Promise.resolve();
   cloud.show('lens');
-  let draft = kept(), stream = null, busy = false;
 
   view.innerHTML = `
-    <p class="eyebrow">Neu erfassen</p><h1>Draufhalten.</h1>
-    <p class="sub">${state.ai ? 'Ein Teil oder die ganze Schublade. Du hakst nur noch ab.' : 'Foto machen und daneben eintragen. Mit einem API-Schlüssel erkennt Stock die Teile selbst.'}</p>
+    <p class="eyebrow">Einräumen</p><h1>Rein <em>damit.</em></h1>
     <div class="split">
-      <section class="panel" aria-label="Kamera">
+      <section class="panel" aria-label="Foto">
         <div class="viewfinder" id="finder">
           <video playsinline muted hidden></video><img id="shot" alt="Aufgenommenes Foto" hidden>
-          <p id="hint">Kamera an, oder ein Foto wählen. Du kannst auch eins hierher ziehen.</p>
+          <p id="hint">Ein Foto, wenn du magst. Es hängt dann an dem, was du eintippst.</p>
           <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><span class="laser"></span>
+          <button type="button" class="btn drop" data-drop hidden>Foto weg</button>
         </div>
         <div class="controls">
           <button type="button" class="btn" data-camera>Kamera an</button>
           <button type="button" class="shutter" data-shoot aria-label="Foto aufnehmen" disabled></button>
-          <label class="btn">Foto wählen<input type="file" accept="image/*" capture="environment" hidden></label>
+          <label class="btn">Foto wählen<input type="file" accept="image/*" hidden></label>
         </div>
       </section>
-      <section class="panel" aria-live="polite" aria-label="Erkannt"><div id="result"></div></section>
+      <section class="put">
+        <form autocomplete="off">
+          <label for="what">Was ist es?</label>
+          <div class="combo">
+            <input id="what" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="30 M3x8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+            <ul id="options" role="listbox" aria-label="Vorschläge" hidden></ul>
+          </div>
+          <label class="where"><span>Neues kommt in</span><select id="place"></select></label>
+        </form>
+        <div id="found" aria-live="polite"></div>
+        <ul class="tray" id="tray" aria-label="Gerade eingeräumt"></ul>
+      </section>
     </div>`;
 
-  const video = $('video', view), shot = $('#shot', view), finder = $('#finder', view), result = $('#result', view);
-  const stop = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; video.hidden = true; $('[data-shoot]', view).disabled = true; };
+  const video = $('video', view), shot = $('#shot', view), finder = $('#finder', view), input = $('#what', view), list = $('#options', view);
 
-  function showShot() {
-    shot.hidden = !draft?.photo;
-    if (draft?.photo) shot.src = '/photos/' + draft.photo;
-    $('#hint', view).hidden = !!draft?.photo || !!stream;
-  }
-
-  function row(item, i) {
-    const match = state.parts.find(p => p.id === item.matchId);
-    return `<li data-i="${i}" style="--i:${i}">
-      <input type="checkbox" name="on" ${item.on ? 'checked' : ''} aria-label="Übernehmen">
-      <div class="what">
-        <input name="name" value="${esc(item.name)}" placeholder="Was ist es?" aria-label="Name" ${match ? 'readonly' : ''}>
-        <input name="info" class="thin" value="${esc(item.info)}" placeholder="Größe, Wert, Variante" aria-label="Details" ${match ? 'readonly' : ''}>
-        ${match ? `<small>Schon ${match.qty}×${match.place ? ' in ' + esc(match.place) : ''}, wird addiert. <button type="button" class="link" data-asnew>Ist was anderes</button></small>` : ''}
-        ${item.sure === false ? '<small class="unsure">Nicht sicher, bitte prüfen</small>' : ''}
-      </div>
-      <input type="number" name="qty" min="1" value="${item.qty}" inputmode="numeric" aria-label="Anzahl">
-    </li>`;
+  function stop() {
+    stream?.getTracks().forEach(t => t.stop());
+    stream = null; video.hidden = true;
+    $('[data-shoot]', view).disabled = true; $('[data-camera]', view).textContent = now.photo ? 'Neues Foto' : 'Kamera an';
   }
 
   function draw() {
-    showShot();
-    if (busy) return void (result.innerHTML = '<div class="thinking"><i></i><i></i><i></i><p>Ich schaue mir das an …</p></div>');
-    if (!draft) return void (result.innerHTML = '<p class="empty">Noch nichts. Mach ein Foto.</p>');
-    result.innerHTML = `${draft.error ? `<p class="note bad">${esc(draft.error)} <button type="button" class="link" data-again>Noch mal erkennen</button></p>` : ''}
-      ${draft.items.length ? `<ul class="found">${draft.items.map(row).join('')}</ul>` : '<p class="empty">Ich habe nichts erkannt. Trag es selbst ein.</p>'}
-      <button type="button" class="link" data-add>+ Zeile</button>
-      <label class="field"><span>Neues kommt nach</span><select id="place">${placeOptions(draft.place)}</select></label>
-      <footer><button type="button" class="btn" data-discard>Verwerfen</button><button type="button" class="btn primary" data-save>Übernehmen</button></footer>`;
+    shot.hidden = !now.photo || !!stream;
+    if (now.photo) shot.src = '/photos/' + now.photo;
+    $('#hint', view).hidden = !!now.photo || !!stream;
+    $('[data-drop]', view).hidden = !now.photo || !!stream;
+    $('#place', view).innerHTML = placeOptions(now.place);
+    finder.classList.toggle('scanning', looking > 0);
+    $('#found', view).innerHTML = looking ? '<p class="seen">Ich schaue mir das Foto an, du kannst schon tippen …</p>'
+      : now.error ? `<p class="note bad">${esc(now.error)} <button type="button" class="link" data-again>Noch mal</button></p>`
+      : now.found.length ? `<p class="seen">Auf dem Foto:</p><div class="chips">${now.found.map((f, i) => `<button type="button" class="chip" data-found="${i}">+ ${f.qty}× ${esc(f.name)}${f.info ? ' ' + esc(f.info) : ''}${f.sure ? '' : ' ?'}</button>`).join('')}</div>` : '';
+    const rows = now.ids.map(id => state.parts.find(p => p.id === id)).filter(Boolean);
+    $('#tray', view).innerHTML = rows.map(p => {
+      const kin = p.place ? '' : kinPlace(p, state.parts, kind);
+      return `<li><button type="button" class="thumb" data-open="${p.id}" aria-label="${esc(p.name)} bearbeiten">${picture(p)}</button>
+        <span class="name"><b>${esc(p.name)}</b><small>${esc([p.info, p.place].filter(Boolean).join(' · ')) || 'noch keine Schublade'}</small>${kin ? `<button type="button" class="link" data-kin="${p.id}" data-code="${esc(kin)}">Zu den anderen in ${esc(kin)}</button>` : ''}</span>
+        <span class="stepper"><button type="button" data-less="${p.id}" aria-label="Eins weniger" ${p.qty ? '' : 'disabled'}>−</button><b>${p.qty}</b><button type="button" data-plus="${p.id}" aria-label="Eins mehr">+</button></span></li>`;
+    }).join('') || '<li class="empty">Tippen, Enter, nächstes. „5 ESP32“ zählt gleich mit.</li>';
   }
 
-  const blank = () => ({ name: '', info: '', category: '', qty: 1, on: true, matchId: 0, sure: true });
+  // One after the other, so typing fast never overtakes itself.
+  function save(items, message) {
+    queue = queue.then(async () => {
+      const done = await change('POST', 'batch', { items }, message, draw);
+      if (!done) return false;
+      now.ids = [...new Set([...done.ids.reverse(), ...now.ids])].slice(0, 30);
+      keep(); draw(); cloud.pulse();
+      return true;
+    });
+    return queue;
+  }
+
+  const fresh = ({ name, qty, info = '', category }) => ({ name, info, qty, category: category || CATEGORY[kind({ name, category: '' })], place: now.place, photo: now.photo });
+  const more = (part, qty) => ({ id: part.id, add: qty, ...(!part.photo && now.photo && { photo: now.photo }), ...(!part.place && now.place && { place: now.place }) });
+  const total = ({ ids }) => { const p = state.parts.find(x => x.id === ids[0]); return p ? `${p.name}: jetzt ${p.qty}×` : 'Eingeräumt'; };
+
+  function offer() {
+    const { name, qty } = parse(input.value);
+    options = name ? [...suggest(name, state.parts).map(part => ({ part, qty })), { name, qty }] : [];
+    // An exact twin makes a second entry of the same name pointless.
+    if (options.length > 1 && options[0].part.name.toLowerCase() === name.toLowerCase()) options.pop();
+    at = 0;
+    showOptions();
+  }
+  function showOptions() {
+    list.hidden = !options.length;
+    input.setAttribute('aria-expanded', String(!!options.length));
+    if (options.length) input.setAttribute('aria-activedescendant', 'option-' + at); else input.removeAttribute('aria-activedescendant');
+    list.innerHTML = options.map((o, i) => `<li role="option" id="option-${i}" data-option="${i}" aria-selected="${i === at}">${o.part
+      ? `<span class="thumb">${picture(o.part)}</span><span class="name"><b>${esc(o.part.name)}</b><small>${esc([o.part.info, o.part.place].filter(Boolean).join(' · '))}</small></span><em>${o.part.qty} + ${o.qty}</em>`
+      : `<span class="thumb new">+</span><span class="name"><b>${esc(o.name)}</b><small>neu anlegen</small></span><em>${o.qty}×</em>`}</li>`).join('');
+  }
+
+  async function pick(option) {
+    const typed = input.value;
+    input.value = ''; offer(); input.focus();
+    const ok = await save([option.part ? more(option.part, option.qty) : fresh(option)], total);
+    if (!ok && !input.value) { input.value = typed; offer(); }
+  }
+  async function several(lines, typed) {
+    input.value = ''; offer();
+    const ok = await save(lines.map(line => fresh(parse(line))), `${lines.length} Sachen eingeräumt`);
+    if (!ok && !input.value) input.value = typed;
+  }
 
   async function recognise() {
-    delete draft.error;
-    if (!state.ai) { draft.items = draft.items.length ? draft.items : [blank()]; return keep(draft), draw(); }
-    busy = true; finder.classList.add('scanning'); draw();
-    const mine = draft;
+    delete now.error; now.found = []; keep();
+    if (!state.ai) return draw();
+    const photo = now.photo;
+    looking++; draw();
     try {
-      const { items } = await api('POST', 'recognize', { photo: mine.photo });
-      mine.items = items.map(f => ({ ...f, on: f.sure }));
-    } catch (error) {
-      mine.error = error.message;
-      mine.items = mine.items.length ? mine.items : [blank()];
-    }
-    busy = false; finder.classList.remove('scanning');
-    if (draft === mine) keep(mine);
-    if (view.contains(result)) draw();
+      const { items } = await api('POST', 'recognize', { photo });
+      if (now.photo === photo) now.found = items;
+    } catch (error) { if (now.photo === photo) now.error = error.message; }
+    looking--; keep();
+    if (view.contains(finder)) draw();
   }
-
   async function take(source) {
     try {
-      const { name } = await api('POST', 'photos', await shrink(source));
-      stop();
-      draft = { photo: name, place: draft?.place ?? '', items: [] };
-      keep(draft);
+      now.photo = (await api('POST', 'photos', await shrink(source))).name;
+      stop(); keep(); input.focus();
       await recognise();
     } catch (error) { toast(error.message); }
   }
 
-  // Typing is saved as it happens.
-  result.oninput = e => {
-    const li = e.target.closest('li');
-    if (e.target.id === 'place') draft.place = e.target.value;
-    else if (li) draft.items[li.dataset.i][e.target.name === 'on' ? 'on' : e.target.name] = e.target.name === 'on' ? e.target.checked : e.target.value;
-    keep(draft);
+  input.oninput = offer;
+  input.onkeydown = e => {
+    if (e.isComposing) return;
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length) {
+      e.preventDefault();
+      at = (at + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      showOptions();
+    } else if (e.key === 'Escape') { options = []; showOptions(); }
   };
+  input.onpaste = e => {
+    const text = e.clipboardData.getData('text'), lines = split(text);
+    if (lines.length > 1) { e.preventDefault(); several(lines.slice(0, 100), text); }
+  };
+  view.onsubmit = e => {
+    e.preventDefault();
+    const lines = split(input.value);
+    if (lines.length > 1) several(lines.slice(0, 100), input.value);
+    else if (lines.length) { if (!options.length) offer(); pick(options[at]); }
+  };
+  $('#place', view).onchange = e => { now.place = e.target.value; keep(); };
+  list.onpointerdown = e => e.preventDefault(); // keeps the keyboard open
+  list.onclick = e => { const li = e.target.closest('[data-option]'); if (li) pick(options[li.dataset.option]); };
 
   view.onclick = async e => {
     const hit = e.target.closest('button');
     if (!hit) return;
-    const data = hit.dataset;
+    const data = hit.dataset, part = id => state.parts.find(p => p.id === Number(id));
     if ('camera' in data) {
-      if (stream) return stop(), showShot();
+      if (stream) { stop(); return draw(); }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        video.srcObject = stream; video.hidden = false; shot.hidden = true; $('#hint', view).hidden = true;
+        if (!view.contains(video)) return stop();
+        video.srcObject = stream; video.hidden = false; hit.textContent = 'Kamera aus'; draw();
         await video.play(); $('[data-shoot]', view).disabled = false;
-      } catch { stop(); toast('Die Kamera geht hier nicht. Nimm „Foto wählen“.'); }
+      } catch { stop(); draw(); toast('Die Kamera geht hier nicht. Nimm „Foto wählen“.'); }
     } else if ('shoot' in data) take(video);
+    else if ('drop' in data) { now.photo = ''; now.found = []; delete now.error; keep(); stop(); draw(); input.focus(); }
     else if ('again' in data) recognise();
-    else if ('add' in data) { draft.items.push(blank()); keep(draft); draw(); }
-    else if ('asnew' in data) { draft.items[hit.closest('li').dataset.i].matchId = 0; keep(draft); draw(); }
-    else if ('discard' in data) { draft = null; keep(null); draw(); }
-    else if ('save' in data) {
-      const items = draft.items.filter(x => x.on && (x.matchId || x.name.trim())).map(x => x.matchId
-        ? { id: x.matchId, add: Number(x.qty) || 1 }
-        : { name: x.name, info: x.info, category: x.category, qty: Number(x.qty) || 1, place: draft.place, photo: draft.photo });
-      if (!items.length) return toast('Hak etwas an und gib ihm einen Namen');
-      if (await change('POST', 'batch', { items }, items.length === 1 ? '1 Teil eingeräumt' : `${items.length} Teile eingeräumt`)) { cloud.pulse(); draft = null; keep(null); draw(); }
-    }
+    else if (data.found) {
+      const [f] = now.found.splice(Number(data.found), 1), known = part(f.matchId);
+      draw();
+      if (!await save([known ? more(known, f.qty) : fresh(f)], total)) { now.found.push(f); draw(); }
+      keep();
+    } else if (data.plus) change('POST', 'batch', { items: [{ id: Number(data.plus), add: 1 }] }, total, draw);
+    else if (data.less) change('PATCH', 'parts/' + data.less, { qty: part(data.less).qty - 1 }, total, draw);
+    else if (data.kin) change('PATCH', 'parts/' + data.kin, { place: data.code }, `Liegt jetzt in ${data.code}`, draw);
+    else if (data.open) openSheet(Number(data.open), draw);
   };
 
-  $('input[type=file]', view).onchange = e => e.target.files[0] && take(e.target.files[0]);
+  $('input[type=file]', view).onchange = e => { if (e.target.files[0]) take(e.target.files[0]); e.target.value = ''; };
   finder.ondragover = e => e.preventDefault();
   finder.ondrop = e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file?.type.startsWith('image/')) take(file); };
 
-  draw();
-  return Object.assign(() => { if (!busy) draw(); }, { leave: stop });
+  keep(); stop(); draw();
+  if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+  return Object.assign(draw, { leave: stop });
 }
